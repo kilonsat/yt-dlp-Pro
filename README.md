@@ -1,7 +1,7 @@
 # yt-dlp Pro (Windows & Android)
 
-واجهة رسومية مفتوحة المصدر وسريعة لتشغيل **`yt-dlp`** و **`ffmpeg`** محليًا، متوفرة بنسختين:
-- **نسخة الحاسوب (Windows):** مبنية بلغة **C++ (Win32 API)** كملف تنفيذي واحد خفيف بدون تبعيات خارجية ثقيلة.
+واجهة رسومية مفتوحة المصدر لتشغيل **`yt-dlp`** و **`ffmpeg`** محليًا، متوفرة بنسختين:
+- **نسخة الحاسوب (Windows):** مبنية بلغة **C++ (Win32 API)** وتُجمّع عبر `build.bat` مع دعم أداة إزالة التثبيت `uninstall.cpp` وأيقونة `app.ico`.
 - **نسخة الهاتف (Android):** مبنية بلغة **Kotlin** وواجهة **Jetpack Compose** مع بناء تلقائي عبر **GitHub Actions**.
 
 A fast, open-source GUI wrapper around **`yt-dlp`** and **`ffmpeg`**, available for both **Windows (Native C++ / Win32)** and **Android (Kotlin / Jetpack Compose)**.
@@ -22,11 +22,51 @@ A fast, open-source GUI wrapper around **`yt-dlp`** and **`ffmpeg`**, available 
 
 ## 💻 أولًا: نسخة الحاسوب — Windows (C++ Win32)
 
-### مميزات إضافية في نسخة Windows
-- ملف مصدر واحد (`app.cpp`) بواجهة Win32 أصلية خفيفة تدعم الثيم الداكن والفاتح وDPI العالي.
-- دعم تسريع التنزيل متعدد الاتصالات عبر **`aria2c`** ودعم **`Deno`** لتجاوز قيود يوتيوب.
-- دعم ملفات تعريف الارتباط (`Cookies`) للمنصات التي تتطلب تسجيل الدخول.
-- العمل في الخلفية عبر أيقونة شريط المهام (System Tray) ومراقب سرعة الشبكة الحي.
+### طريقة التجميع
+شغّل ملف **`build.bat`** مباشرة في مجلد نسخة الحاسوب لتجميع البرنامج وأداة الإزالة وتضمين الأيقونة والموارد.
+
+### مسار الحفظ الافتراضي (Windows)
+- **الفيديوهات:** `%USERPROFILE%\Downloads\YtDlpPro\Videos`
+- **الصوتيات:** `%USERPROFILE%\Downloads\YtDlpPro\Music`
+
+---
+
+## 📱 ثانيًا: نسخة الهاتف — Android (Kotlin & Compose)
+
+### طريقة بناء ملف الـ APK عبر GitHub Actions
+1. ارفع التعديلات إلى الفرع `main` أو ادخل إلى تبويب **Actions** في المستودع.
+2. اختر **Build APK** من القائمة الجانبية، ثم اضغط **Run workflow**.
+3. بعد نجاح البناء، افتح التشغيل ونزّل حزمة **`YtDlpPro-APK`** من قسم **Artifacts**.
+4. فك الضغط وثبّت `app-debug.apk` على هاتفك.
+
+### مسار الحفظ الافتراضي (Android)
+- **الفيديوهات:** `Download/YtDlpPro/Videos`
+- **الصوتيات:** `Download/YtDlpPro/Music`
+
+---
+
+## 📁 هيكل المستودع (Repository Structure)
+
+```text
+├── .github/
+│   └── workflows/
+│       └── build-apk.yml        # البناء التلقائي لنسخة الأندرويد عبر GitHub Actions
+├── windows/                     # أو مجلد نسخة الحاسوب الخاص بك
+│   ├── app.cpp                  # الكود الرئيسي لنسخة Windows
+│   ├── uninstall.cpp            # كود إزالة التثبيت
+│   ├── app.ico                  # أيقونة التطبيق
+│   └── build.bat                # سكريبت التجميع لنسخة Windows
+├── app/
+│   ├── app.ico                  # أيقونة نسخة الأندرويد
+│   ├── build.gradle.kts
+│   └── src/main/
+│       ├── AndroidManifest.xml
+│       └── java/com/ytdlppro/app/
+│           └── MainActivity.kt
+├── build.gradle.kts
+├── settings.gradle.kts
+├── gradle.properties
+└── README.md (System Tray) ومراقب سرعة الشبكة الحي.
 - خيار التثبيت في النظام أو التشغيل المحمول (Portable) دون تثبيت.
 
 ### طريقة الترجمة والبناء (Compilation)
