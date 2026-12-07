@@ -5,12 +5,14 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
 
-    <application
-        android:allowBackup="true"
-        android:extractNativeLibs="true"
-        android:label="yt-dlp Pro"
-        android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.NoActionBar">
+<application
+    android:allowBackup="true"
+    android:extractNativeLibs="true"
+    android:icon="@mipmap/ic_launcher"
+    android:roundIcon="@mipmap/ic_launcher_round"
+    android:label="yt-dlp Pro"
+    android:supportsRtl="true"
+    android:theme="@android:style/Theme.Material.NoActionBar">
         <activity
             android:name=".MainActivity"
             android:exported="true">
