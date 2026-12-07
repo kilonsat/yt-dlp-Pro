@@ -7,16 +7,24 @@ import android.os.Bundle
 import android.os.Environment
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -25,6 +33,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 enum class ItemStatus(val label: String) {
     WAIT("في الانتظار"),
@@ -56,7 +67,8 @@ data class AppSettings(
     val parallelCount: Int = 2,
     val preferH264: Boolean = false,
     val saveThumbFile: Boolean = false,
-    val beepOnDone: Boolean = true
+    val beepOnDone: Boolean = true,
+    val autoUpdate: Boolean = true    // التحديث التلقائي عند التشغيل
 )
 
 class MainActivity : ComponentActivity() {
@@ -81,7 +93,8 @@ private fun loadSettings(context: Context): AppSettings {
         parallelCount = sp.getInt("parallelCount", 2).coerceIn(1, 6),
         preferH264 = sp.getBoolean("preferH264", false),
         saveThumbFile = sp.getBoolean("saveThumbFile", false),
-        beepOnDone = sp.getBoolean("beepOnDone", true)
+        beepOnDone = sp.getBoolean("beepOnDone", true),
+        autoUpdate = sp.getBoolean("autoUpdate", true)
     )
 }
 
@@ -93,6 +106,7 @@ private fun saveSettings(context: Context, s: AppSettings) {
         .putBoolean("preferH264", s.preferH264)
         .putBoolean("saveThumbFile", s.saveThumbFile)
         .putBoolean("beepOnDone", s.beepOnDone)
+        .putBoolean("autoUpdate", s.autoUpdate)
         .apply()
 }
 
@@ -122,8 +136,11 @@ fun YtDlpProApp() {
     var engineReady by remember { mutableStateOf(false) }
     var isUpdating by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showTerminal by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(loadSettings(context.applicationContext)) }
     var statusText by remember { mutableStateOf("جاري تهيئة yt-dlp و ffmpeg...") }
+
+    val terminalLogs = remember { mutableStateListOf<String>() }
 
     var urlInput by remember { mutableStateOf("") }
     var isAudio by remember { mutableStateOf(false) }
@@ -139,15 +156,60 @@ fun YtDlpProApp() {
     val queue = remember { mutableStateListOf<QueueItem>() }
     val jobs = remember { mutableMapOf<Int, Job>() }
 
+    fun appendLog(msg: String) {
+        if (msg.isBlank()) return
+        val time = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
+        scope.launch(Dispatchers.Main) {
+            if (terminalLogs.size > 400) terminalLogs.removeAt(0)
+            terminalLogs.add("[$time] $msg")
+        }
+    }
+
+    fun runUpdate(isAuto: Boolean = false) {
+        if (isUpdating) return
+        isUpdating = true
+        statusText = if (isAuto) "جاري التحقق من تحديث yt-dlp تلقائيًا..." else "جاري تحديث yt-dlp..."
+        appendLog(if (isAuto) "$ yt-dlp -U (auto)" else "$ yt-dlp -U")
+        scope.launch(Dispatchers.IO) {
+            try {
+                val res = YoutubeDL.getInstance().updateYoutubeDL(context.applicationContext)
+                val label = res?.name ?: "ALREADY_UP_TO_DATE"
+                appendLog("Update result: $label")
+                withContext(Dispatchers.Main) {
+                    statusText = if (isAuto) "جاهز — الحفظ في Download/YtDlpPro" else "حالة التحديث: $label"
+                }
+            } catch (e: Exception) {
+                appendLog("Update ERROR: ${e.message}")
+                withContext(Dispatchers.Main) {
+                    statusText = if (isAuto) "جاهز (تعذر التحديث التلقائي)" else "تعذر التحديث: ${e.message?.take(60) ?: "خطأ"}"
+                }
+            } finally {
+                withContext(Dispatchers.Main) {
+                    isUpdating = false
+                }
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
             try {
+                appendLog("Initializing YoutubeDL & FFmpeg...")
                 YoutubeDL.getInstance().init(context.applicationContext)
                 FFmpeg.getInstance().init(context.applicationContext)
-                engineReady = true
-                statusText = "جاهز — الحفظ في Download/YtDlpPro"
+                appendLog("Engine initialized successfully.")
+                withContext(Dispatchers.Main) {
+                    engineReady = true
+                    statusText = "جاهز — الحفظ في Download/YtDlpPro"
+                    if (settings.autoUpdate) {
+                        runUpdate(isAuto = true)
+                    }
+                }
             } catch (e: Exception) {
-                statusText = "خطأ في التهيئة: ${e.message ?: "غير معروف"}"
+                appendLog("Init ERROR: ${e.stackTraceToString()}")
+                withContext(Dispatchers.Main) {
+                    statusText = "خطأ في التهيئة: ${e.message ?: "غير معروف"}"
+                }
             }
         }
     }
@@ -173,6 +235,7 @@ fun YtDlpProApp() {
         updateItem(item.id) {
             it.copy(status = ItemStatus.RUN, speed = "", eta = "", info = "جاري التحضير...")
         }
+        appendLog("$ yt-dlp -- ${item.url}")
 
         jobs[item.id] = scope.launch(Dispatchers.IO) {
             try {
@@ -238,6 +301,9 @@ fun YtDlpProApp() {
                     val pct = (progress / 100f).coerceIn(0f, 1f)
                     val spd = extractSpeedFromLine(line)
                     val etaStr = formatEta(etaInSeconds)
+                    if (!line.startsWith("[download]   ")) {
+                        appendLog(line)
+                    }
                     scope.launch(Dispatchers.Main) {
                         updateItem(item.id) { cur ->
                             if (cur.status == ItemStatus.RUN) {
@@ -254,6 +320,7 @@ fun YtDlpProApp() {
                     }
                 }
 
+                appendLog("--- Completed: ${item.url}")
                 withContext(Dispatchers.Main) {
                     updateItem(item.id) {
                         it.copy(status = ItemStatus.DONE, progress = 1f, eta = "", info = "اكتمل التحميل")
@@ -261,6 +328,7 @@ fun YtDlpProApp() {
                     playDoneBeep()
                 }
             } catch (e: Exception) {
+                appendLog("ERROR [${item.id}]: ${e.message}")
                 withContext(Dispatchers.Main) {
                     val cur = queue.find { it.id == item.id }
                     if (cur?.status != ItemStatus.PAUSED) {
@@ -276,6 +344,7 @@ fun YtDlpProApp() {
     fun stopItem(id: Int) {
         YoutubeDL.getInstance().destroyProcessById("task_$id")
         jobs[id]?.cancel()
+        appendLog("--- Stopped task #$id")
         updateItem(id) { it.copy(status = ItemStatus.PAUSED, info = "تم الإيقاف") }
     }
 
@@ -290,12 +359,14 @@ fun YtDlpProApp() {
 
     val qualities = if (isAudio) listOf("MP3", "M4A", "FLAC") else listOf("الأفضل", "1080p", "720p", "480p")
 
+    // نافذة الإعدادات
     if (showSettings) {
         var tempLimit by remember(settings) { mutableStateOf(settings.speedLimit) }
         var tempPar by remember(settings) { mutableIntStateOf(settings.parallelCount) }
         var tempH264 by remember(settings) { mutableStateOf(settings.preferH264) }
         var tempSaveThumb by remember(settings) { mutableStateOf(settings.saveThumbFile) }
         var tempBeep by remember(settings) { mutableStateOf(settings.beepOnDone) }
+        var tempAutoUpd by remember(settings) { mutableStateOf(settings.autoUpdate) }
 
         val limits = listOf(
             "" to "غير محدود",
@@ -310,14 +381,17 @@ fun YtDlpProApp() {
             onDismissRequest = { showSettings = false },
             title = { Text("الإعدادات") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text("الحد من سرعة التنزيل", style = MaterialTheme.typography.labelLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         limits.take(3).forEach { (valCode, label) ->
                             FilterChip(
                                 selected = tempLimit == valCode,
                                 onClick = { tempLimit = valCode },
-                                label = { Text(label) }
+                                label = { Text(label, fontSize = 12.sp) }
                             )
                         }
                     }
@@ -326,7 +400,7 @@ fun YtDlpProApp() {
                             FilterChip(
                                 selected = tempLimit == valCode,
                                 onClick = { tempLimit = valCode },
-                                label = { Text(label) }
+                                label = { Text(label, fontSize = 12.sp) }
                             )
                         }
                     }
@@ -343,6 +417,10 @@ fun YtDlpProApp() {
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = tempAutoUpd, onCheckedChange = { tempAutoUpd = it })
+                        Text("تحديث yt-dlp تلقائيًا عند كل تشغيل")
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = tempH264, onCheckedChange = { tempH264 = it })
                         Text("تفضيل ترميز H.264")
                     }
@@ -354,6 +432,16 @@ fun YtDlpProApp() {
                         Checkbox(checked = tempBeep, onCheckedChange = { tempBeep = it })
                         Text("تنبيه صوتي عند الاكتمال")
                     }
+
+                    HorizontalDivider()
+
+                    // زر فتح الـ Terminal من داخل الإعدادات
+                    OutlinedButton(
+                        onClick = { showTerminal = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("فتح Terminal (سجل العمليات والأخطاء)")
+                    }
                 }
             },
             confirmButton = {
@@ -363,7 +451,8 @@ fun YtDlpProApp() {
                         parallelCount = tempPar,
                         preferH264 = tempH264,
                         saveThumbFile = tempSaveThumb,
-                        beepOnDone = tempBeep
+                        beepOnDone = tempBeep,
+                        autoUpdate = tempAutoUpd
                     )
                     settings = updated
                     saveSettings(context.applicationContext, updated)
@@ -373,6 +462,47 @@ fun YtDlpProApp() {
             },
             dismissButton = {
                 TextButton(onClick = { showSettings = false }) { Text("إلغاء") }
+            }
+        )
+    }
+
+    // نافذة الـ Terminal
+    if (showTerminal) {
+        AlertDialog(
+            onDismissRequest = { showTerminal = false },
+            title = { Text("Terminal — سجل النظام") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(280.dp)
+                            .background(Color(0xFF0D0F14), RoundedCornerShape(8.dp))
+                            .padding(8.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        Text(
+                            text = if (terminalLogs.isEmpty()) "لا توجد سجلات بعد..." else terminalLogs.joinToString("\n"),
+                            color = Color(0xFF4ADE80),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = {
+                            clipboard.setText(AnnotatedString(terminalLogs.joinToString("\n")))
+                        }) {
+                            Text("نسخ السجل")
+                        }
+                        OutlinedButton(onClick = { terminalLogs.clear() }) {
+                            Text("مسح")
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { showTerminal = false }) { Text("إغلاق") }
             }
         )
     }
@@ -396,26 +526,7 @@ fun YtDlpProApp() {
                 }
                 OutlinedButton(
                     enabled = engineReady && !isUpdating,
-                    onClick = {
-                        isUpdating = true
-                        statusText = "جاري تحديث yt-dlp..."
-                        scope.launch(Dispatchers.IO) {
-                            try {
-                                val res = YoutubeDL.getInstance().updateYoutubeDL(context.applicationContext)
-                                withContext(Dispatchers.Main) {
-                                    statusText = "التحديث: ${res?.name ?: "محدّث"}"
-                                }
-                            } catch (e: Exception) {
-                                withContext(Dispatchers.Main) {
-                                    statusText = "تعذر التحديث: ${e.message?.take(60) ?: "خطأ"}"
-                                }
-                            } finally {
-                                withContext(Dispatchers.Main) {
-                                    isUpdating = false
-                                }
-                            }
-                        }
-                    }
+                    onClick = { runUpdate(isAuto = false) }
                 ) {
                     Text(if (isUpdating) "جاري..." else "تحديث")
                 }
