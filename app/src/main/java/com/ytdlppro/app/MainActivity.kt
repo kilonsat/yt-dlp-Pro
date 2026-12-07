@@ -1,5 +1,7 @@
 package com.ytdlppro.app
 
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.Bundle
 import android.os.Environment
 import androidx.activity.ComponentActivity
@@ -42,8 +44,18 @@ data class QueueItem(
     val clipFrom: String,
     val clipTo: String,
     val progress: Float = 0f,
+    val speed: String = "",
+    val eta: String = "",
     val info: String = "",
     val status: ItemStatus = ItemStatus.WAIT
+)
+
+data class AppSettings(
+    val speedLimit: String = "",      // "", "256K", "512K", "1M", "2M", "5M", "10M"
+    val parallelCount: Int = 2,
+    val preferH264: Boolean = false,
+    val saveThumbFile: Boolean = false,
+    val beepOnDone: Boolean = true
 )
 
 class MainActivity : ComponentActivity() {
@@ -59,6 +71,23 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun formatEta(seconds: Long): String {
+    if (seconds <= 0L) return ""
+    val h = seconds / 3600
+    val m = (seconds % 3600) / 60
+    val s = seconds % 60
+    return if (h > 0) String.format("%d:%02d:%02d", h, m, s) else String.format("%02d:%02d", m, s)
+}
+
+private fun extractSpeedFromLine(line: String): String {
+    val idx = line.indexOf("at ")
+    if (idx == -1) return ""
+    val rest = line.substring(idx + 3).trim()
+    val end = rest.indexOfFirst { it == ' ' || it == '\r' || it == '\n' }
+    val token = if (end > 0) rest.substring(0, end) else rest
+    return if (token.contains("/s")) token else ""
+}
+
 @Composable
 fun YtDlpProApp() {
     val context = LocalContext.current
@@ -66,6 +95,9 @@ fun YtDlpProApp() {
     val scope = rememberCoroutineScope()
 
     var engineReady by remember { mutableStateOf(false) }
+    var isUpdating by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var settings by remember { mutableStateOf(AppSettings()) }
     var statusText by remember { mutableStateOf("جاري تهيئة yt-dlp و ffmpeg...") }
 
     var urlInput by remember { mutableStateOf("") }
@@ -90,7 +122,7 @@ fun YtDlpProApp() {
                 engineReady = true
                 statusText = "جاهز — الحفظ في Download/YtDlpPro"
             } catch (e: Exception) {
-                statusText = "خطأ في التهيئة: ${e.message}"
+                statusText = "خطأ في التهيئة: ${e.message ?: "غير معروف"}"
             }
         }
     }
@@ -100,11 +132,22 @@ fun YtDlpProApp() {
         if (idx != -1) queue[idx] = transform(queue[idx])
     }
 
+    fun playDoneBeep() {
+        if (!settings.beepOnDone) return
+        try {
+            val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80)
+            tg.startTone(ToneGenerator.TONE_PROP_ACK, 200)
+        } catch (_: Exception) {
+        }
+    }
+
     fun startItem(item: QueueItem) {
         if (!engineReady) return
         val processId = "task_${item.id}"
         jobs[item.id]?.cancel()
-        updateItem(item.id) { it.copy(status = ItemStatus.RUN, info = "جاري التحضير...") }
+        updateItem(item.id) {
+            it.copy(status = ItemStatus.RUN, speed = "", eta = "", info = "جاري التحضير...")
+        }
 
         jobs[item.id] = scope.launch(Dispatchers.IO) {
             try {
@@ -118,6 +161,9 @@ fun YtDlpProApp() {
                 req.addOption("--no-mtime")
                 req.addOption("--embed-metadata")
                 req.addOption(if (item.isPlaylist) "--yes-playlist" else "--no-playlist")
+                if (settings.speedLimit.isNotEmpty()) {
+                    req.addOption("--limit-rate", settings.speedLimit)
+                }
 
                 if (!item.isAudio) {
                     when (item.quality) {
@@ -125,6 +171,9 @@ fun YtDlpProApp() {
                         "720p" -> req.addOption("-f", "bv*[height<=720]+ba/b[height<=720]/bv*+ba/b")
                         "480p" -> req.addOption("-f", "bv*[height<=480]+ba/b[height<=480]/bv*+ba/b")
                         else -> req.addOption("-f", "bv*+ba/b")
+                    }
+                    if (settings.preferH264) {
+                        req.addOption("-S", "vcodec:h264,res,acodec:m4a")
                     }
                     req.addOption("--merge-output-format", "mp4")
                     if (item.subs) {
@@ -142,6 +191,11 @@ fun YtDlpProApp() {
 
                 if (item.embedThumb) {
                     req.addOption("--embed-thumbnail")
+                }
+                if (settings.saveThumbFile) {
+                    req.addOption("--write-thumbnail")
+                }
+                if (item.embedThumb || settings.saveThumbFile) {
                     req.addOption("--convert-thumbnails", "jpg")
                 }
 
@@ -155,17 +209,31 @@ fun YtDlpProApp() {
                 req.addOption("-P", baseDir.absolutePath)
                 req.addOption("-o", "%(title).100s.%(ext)s")
 
-                YoutubeDL.getInstance().execute(req, processId) { progress, _, line ->
+                YoutubeDL.getInstance().execute(req, processId) { progress, etaInSeconds, line ->
                     val pct = (progress / 100f).coerceIn(0f, 1f)
+                    val spd = extractSpeedFromLine(line)
+                    val etaStr = formatEta(etaInSeconds)
                     scope.launch(Dispatchers.Main) {
-                        updateItem(item.id) {
-                            if (it.status == ItemStatus.RUN) it.copy(progress = pct, info = line.take(60)) else it
+                        updateItem(item.id) { cur ->
+                            if (cur.status == ItemStatus.RUN) {
+                                cur.copy(
+                                    progress = pct,
+                                    speed = if (spd.isNotEmpty()) spd else cur.speed,
+                                    eta = if (etaStr.isNotEmpty()) etaStr else cur.eta,
+                                    info = line.take(65)
+                                )
+                            } else {
+                                cur
+                            }
                         }
                     }
                 }
 
                 withContext(Dispatchers.Main) {
-                    updateItem(item.id) { it.copy(status = ItemStatus.DONE, progress = 1f, info = "اكتمل التحميل") }
+                    updateItem(item.id) {
+                        it.copy(status = ItemStatus.DONE, progress = 1f, eta = "", info = "اكتمل التحميل")
+                    }
+                    playDoneBeep()
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
@@ -186,7 +254,101 @@ fun YtDlpProApp() {
         updateItem(id) { it.copy(status = ItemStatus.PAUSED, info = "تم الإيقاف") }
     }
 
+    fun startPendingQueue() {
+        val activeCount = queue.count { it.status == ItemStatus.RUN }
+        val slots = (settings.parallelCount - activeCount).coerceAtLeast(0)
+        if (slots <= 0) return
+        queue.filter {
+            it.status == ItemStatus.WAIT || it.status == ItemStatus.PAUSED || it.status == ItemStatus.FAIL
+        }.take(slots).forEach { startItem(it) }
+    }
+
     val qualities = if (isAudio) listOf("MP3", "M4A", "FLAC") else listOf("الأفضل", "1080p", "720p", "480p")
+
+    if (showSettings) {
+        var tempLimit by remember(settings) { mutableStateOf(settings.speedLimit) }
+        var tempPar by remember(settings) { mutableIntStateOf(settings.parallelCount) }
+        var tempH264 by remember(settings) { mutableStateOf(settings.preferH264) }
+        var tempSaveThumb by remember(settings) { mutableStateOf(settings.saveThumbFile) }
+        var tempBeep by remember(settings) { mutableStateOf(settings.beepOnDone) }
+
+        val limits = listOf(
+            "" to "غير محدود",
+            "256K" to "256 KB/s",
+            "512K" to "512 KB/s",
+            "1M" to "1 MB/s",
+            "2M" to "2 MB/s",
+            "5M" to "5 MB/s"
+        )
+
+        AlertDialog(
+            onDismissRequest = { showSettings = false },
+            title = { Text("الإعدادات") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("الحد من سرعة التنزيل", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        limits.take(3).forEach { (valCode, label) ->
+                            FilterChip(
+                                selected = tempLimit == valCode,
+                                onClick = { tempLimit = valCode },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        limits.drop(3).forEach { (valCode, label) ->
+                            FilterChip(
+                                selected = tempLimit == valCode,
+                                onClick = { tempLimit = valCode },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+
+                    Text("تنزيلات متوازية: $tempPar", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(1, 2, 3, 4).forEach { n ->
+                            FilterChip(
+                                selected = tempPar == n,
+                                onClick = { tempPar = n },
+                                label = { Text("$n") }
+                            )
+                        }
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = tempH264, onCheckedChange = { tempH264 = it })
+                        Text("تفضيل ترميز H.264")
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = tempSaveThumb, onCheckedChange = { tempSaveThumb = it })
+                        Text("حفظ الصورة المصغّرة كملف منفصل")
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = tempBeep, onCheckedChange = { tempBeep = it })
+                        Text("تنبيه صوتي عند الاكتمال")
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    settings = AppSettings(
+                        speedLimit = tempLimit,
+                        parallelCount = tempPar,
+                        preferH264 = tempH264,
+                        saveThumbFile = tempSaveThumb,
+                        beepOnDone = tempBeep
+                    )
+                    showSettings = false
+                    statusText = "تم حفظ الإعدادات"
+                }) { Text("حفظ") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSettings = false }) { Text("إلغاء") }
+            }
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -201,17 +363,35 @@ fun YtDlpProApp() {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("yt-dlp Pro", style = MaterialTheme.typography.headlineSmall)
-            OutlinedButton(
-                enabled = engineReady,
-                onClick = {
-                    scope.launch(Dispatchers.IO) {
-                        statusText = "جاري تحديث yt-dlp..."
-                        val st = YoutubeDL.getInstance().updateYoutubeDL(context.applicationContext)
-                        statusText = "حالة التحديث: $st"
-                    }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(onClick = { showSettings = true }) {
+                    Text("الإعدادات")
                 }
-            ) {
-                Text("تحديث yt-dlp")
+                OutlinedButton(
+                    enabled = engineReady && !isUpdating,
+                    onClick = {
+                        isUpdating = true
+                        statusText = "جاري تحديث yt-dlp..."
+                        scope.launch(Dispatchers.IO) {
+                            try {
+                                val res = YoutubeDL.getInstance().updateYoutubeDL(context.applicationContext)
+                                withContext(Dispatchers.Main) {
+                                    statusText = "التحديث: ${res?.name ?: "محدّث"}"
+                                }
+                            } catch (e: Exception) {
+                                withContext(Dispatchers.Main) {
+                                    statusText = "تعذر التحديث: ${e.message?.take(60) ?: "خطأ"}"
+                                }
+                            } finally {
+                                withContext(Dispatchers.Main) {
+                                    isUpdating = false
+                                }
+                            }
+                        }
+                    }
+                ) {
+                    Text(if (isUpdating) "جاري..." else "تحديث")
+                }
             }
         }
 
@@ -305,10 +485,7 @@ fun YtDlpProApp() {
             }
             Button(
                 enabled = engineReady,
-                onClick = {
-                    queue.filter { it.status == ItemStatus.WAIT || it.status == ItemStatus.PAUSED || it.status == ItemStatus.FAIL }
-                        .forEach { startItem(it) }
-                }
+                onClick = { startPendingQueue() }
             ) {
                 Text("بدء الكل")
             }
@@ -321,7 +498,27 @@ fun YtDlpProApp() {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(item.url, maxLines = 1, style = MaterialTheme.typography.titleSmall)
-                        Text("${if (item.isAudio) "موسيقى" else "فيديو"} · ${item.quality} · ${item.status.label}", style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "${if (item.isAudio) "موسيقى" else "فيديو"} · ${item.quality} · ${item.status.label}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = if (item.speed.isNotEmpty()) "السرعة: ${item.speed}" else "السرعة: --",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                            Text(
+                                text = if (item.eta.isNotEmpty()) "المتبقي: ${item.eta}" else "المتبقي: --",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                            Text(
+                                text = "${(item.progress * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
                         if (item.info.isNotEmpty()) {
                             Text(item.info, maxLines = 1, style = MaterialTheme.typography.labelSmall)
                         }
