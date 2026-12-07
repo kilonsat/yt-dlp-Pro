@@ -1,5 +1,6 @@
 package com.ytdlppro.app
 
+import android.content.Context
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Bundle
@@ -51,7 +52,7 @@ data class QueueItem(
 )
 
 data class AppSettings(
-    val speedLimit: String = "",      // "", "256K", "512K", "1M", "2M", "5M", "10M"
+    val speedLimit: String = "",      // "", "256K", "512K", "1M", "2M", "5M"
     val parallelCount: Int = 2,
     val preferH264: Boolean = false,
     val saveThumbFile: Boolean = false,
@@ -69,6 +70,30 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+}
+
+private const val PREFS_NAME = "ytdlp_pro_prefs"
+
+private fun loadSettings(context: Context): AppSettings {
+    val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    return AppSettings(
+        speedLimit = sp.getString("speedLimit", "") ?: "",
+        parallelCount = sp.getInt("parallelCount", 2).coerceIn(1, 6),
+        preferH264 = sp.getBoolean("preferH264", false),
+        saveThumbFile = sp.getBoolean("saveThumbFile", false),
+        beepOnDone = sp.getBoolean("beepOnDone", true)
+    )
+}
+
+private fun saveSettings(context: Context, s: AppSettings) {
+    context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        .edit()
+        .putString("speedLimit", s.speedLimit)
+        .putInt("parallelCount", s.parallelCount)
+        .putBoolean("preferH264", s.preferH264)
+        .putBoolean("saveThumbFile", s.saveThumbFile)
+        .putBoolean("beepOnDone", s.beepOnDone)
+        .apply()
 }
 
 private fun formatEta(seconds: Long): String {
@@ -97,7 +122,7 @@ fun YtDlpProApp() {
     var engineReady by remember { mutableStateOf(false) }
     var isUpdating by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
-    var settings by remember { mutableStateOf(AppSettings()) }
+    var settings by remember { mutableStateOf(loadSettings(context.applicationContext)) }
     var statusText by remember { mutableStateOf("جاري تهيئة yt-dlp و ffmpeg...") }
 
     var urlInput by remember { mutableStateOf("") }
@@ -333,13 +358,15 @@ fun YtDlpProApp() {
             },
             confirmButton = {
                 Button(onClick = {
-                    settings = AppSettings(
+                    val updated = AppSettings(
                         speedLimit = tempLimit,
                         parallelCount = tempPar,
                         preferH264 = tempH264,
                         saveThumbFile = tempSaveThumb,
                         beepOnDone = tempBeep
                     )
+                    settings = updated
+                    saveSettings(context.applicationContext, updated)
                     showSettings = false
                     statusText = "تم حفظ الإعدادات"
                 }) { Text("حفظ") }
