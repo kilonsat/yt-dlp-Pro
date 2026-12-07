@@ -24,6 +24,27 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Convert app.ico to Android mipmap icons
+        run: |
+          sudo apt-get update && sudo apt-get install -y imagemagick
+          mkdir -p app/src/main/res/mipmap-mdpi \
+                   app/src/main/res/mipmap-hdpi \
+                   app/src/main/res/mipmap-xhdpi \
+                   app/src/main/res/mipmap-xxhdpi \
+                   app/src/main/res/mipmap-xxxhdpi
+          if [ -f "app/app.ico" ]; then
+            magick "app/app.ico[0]" -resize 48x48   app/src/main/res/mipmap-mdpi/ic_launcher.png
+            magick "app/app.ico[0]" -resize 72x72   app/src/main/res/mipmap-hdpi/ic_launcher.png
+            magick "app/app.ico[0]" -resize 96x96   app/src/main/res/mipmap-xhdpi/ic_launcher.png
+            magick "app/app.ico[0]" -resize 144x144 app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+            magick "app/app.ico[0]" -resize 192x192 app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+            cp app/src/main/res/mipmap-xxxhdpi/ic_launcher.png app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png
+            cp app/src/main/res/mipmap-xxhdpi/ic_launcher.png  app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png
+            cp app/src/main/res/mipmap-xhdpi/ic_launcher.png   app/src/main/res/mipmap-xhdpi/ic_launcher_round.png
+            cp app/src/main/res/mipmap-hdpi/ic_launcher.png    app/src/main/res/mipmap-hdpi/ic_launcher_round.png
+            cp app/src/main/res/mipmap-mdpi/ic_launcher.png    app/src/main/res/mipmap-mdpi/ic_launcher_round.png
+          fi
+
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon
 
