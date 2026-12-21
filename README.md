@@ -68,9 +68,8 @@ A fast, open-source GUI wrapper around **`yt-dlp`** and **`ffmpeg`**, available 
 ├── gradle.properties
 └── README.md (System Tray) ومراقب سرعة الشبكة الحي.
 - خيار التثبيت في النظام أو التشغيل المحمول (Portable) دون تثبيت.
-```
+
 ### طريقة الترجمة والبناء (Compilation)
 باستخدام **MinGW-w64 (`g++`)**:
 ```bash
 g++ -std=c++17 -O2 -municode -mwindows -static -o YtDlpPro.exe app.cpp -lgdi32 -luser32 -lshell32 -lole32 -luuid -ladvapi32 -liphlpapi
-```
