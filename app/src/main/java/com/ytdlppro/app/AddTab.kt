@@ -37,7 +37,7 @@ fun AddTab(
     queueUrls: Set<String>,
     modifier: Modifier,
     onEdited: () -> Unit,
-    onResult: (String?) -> Unit
+    onResult: (String?, Boolean) -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
@@ -254,22 +254,27 @@ fun AddTab(
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
 
-        Button(
-            onClick = {
-                val err = DownloadEngine.addItem(
-                    form.url, form.isAudio, form.quality, form.isPlaylist, form.embedThumb, form.subs,
-                    if (form.isClip) form.clipFrom else "", if (form.isClip) form.clipTo else "",
-                    if (form.isPlaylist) form.playlistItems else ""
-                )
-                if (err == null) {
-                    form.url = ""
-                    form.playlistItems = ""
-                }
-                onResult(err)
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("+ إضافة للقائمة")
+        fun submit(startNow: Boolean) {
+            val err = DownloadEngine.addItem(
+                form.url, form.isAudio, form.quality, form.isPlaylist, form.embedThumb, form.subs,
+                if (form.isClip) form.clipFrom else "", if (form.isClip) form.clipTo else "",
+                if (form.isPlaylist) form.playlistItems else "",
+                startNow
+            )
+            if (err == null) {
+                form.url = ""
+                form.playlistItems = ""
+            }
+            onResult(err, startNow && err == null)
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { submit(true) }, modifier = Modifier.weight(1f)) {
+                Text("▶ ابدأ التنزيل")
+            }
+            OutlinedButton(onClick = { submit(false) }, modifier = Modifier.weight(1f)) {
+                Text("+ إضافة للقائمة")
+            }
         }
     }
 }

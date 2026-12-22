@@ -166,10 +166,11 @@ fun MainScreen() {
                     queueUrls = queue.map { it.url }.toSet(),
                     modifier = Modifier.weight(1f),
                     onEdited = { errorMsg = null; noticeMsg = null },
-                    onResult = { err ->
+                    onResult = { err, started ->
                         if (err == null) {
                             errorMsg = null
-                            noticeMsg = "تمت الإضافة إلى القائمة"
+                            noticeMsg = if (started) "بدأ التنزيل" else "تمت الإضافة إلى القائمة"
+                            if (started) tab = 1   // نعرض التقدّم مباشرة
                         } else {
                             noticeMsg = null
                             errorMsg = err

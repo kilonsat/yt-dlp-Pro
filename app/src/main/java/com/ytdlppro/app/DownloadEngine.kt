@@ -44,6 +44,7 @@ object DownloadEngine {
     private var initialized = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val jobs = ConcurrentHashMap<Int, Job>()
+    private val pendingStart = ConcurrentHashMap.newKeySet<Int>()   // عناصر طُلب بدؤها قبل جاهزية المحرك
     private val nextId = AtomicInteger(1)
 
     @Volatile
@@ -106,6 +107,9 @@ object DownloadEngine {
             log("Engine initialized successfully.")
             _engineReady.value = true
             _statusText.value = readyText()
+            val waiting = pendingStart.toList()
+            pendingStart.clear()
+            waiting.forEach { startItem(it) }
 
             val due = System.currentTimeMillis() - SettingsStore.lastUpdate(app) > AUTO_UPDATE_INTERVAL_MS
             if (_settings.value.autoUpdate && due) runUpdate(isAuto = true)
@@ -170,7 +174,7 @@ object DownloadEngine {
     fun addItem(
         rawUrl: String, isAudio: Boolean, quality: String, isPlaylist: Boolean,
         embedThumb: Boolean, subs: Boolean, clipFrom: String, clipTo: String,
-        playlistItems: String = ""
+        playlistItems: String = "", startNow: Boolean = false
     ): String? {
         val url = rawUrl.trim()
         if (url.isEmpty()) return "أدخل رابطًا أولًا"
@@ -197,6 +201,14 @@ object DownloadEngine {
         _queue.update { it + item }
         persist()
         if (!isPlaylist) fetchMetadata(item.id, url)
+        if (startNow) {
+            if (_engineReady.value) {
+                startItem(item.id)
+            } else {
+                pendingStart.add(item.id)
+                mutate(item.id) { it.copy(info = "سيبدأ فور جاهزية المحرك...") }
+            }
+        }
         pump()
         return null
     }

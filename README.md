@@ -50,7 +50,8 @@ A fast, open-source GUI wrapper around **`yt-dlp`** and **`ffmpeg`**, available 
 ```text
 ├── .github/
 │   └── workflows/
-│       └── build-apk.yml        # البناء التلقائي لنسخة الأندرويد عبر GitHub Actions
+│       ├── build-apk.yml        # بناء تجريبي (Debug) + اختبارات + lint عبر GitHub Actions
+│       └── release.yml          # بناء موقّع (APK لكل معمارية) ونشر الإصدار عند وسم v*
 ├── windows/                     # أو مجلد نسخة الحاسوب الخاص بك
 │   ├── app.cpp                  # الكود الرئيسي لنسخة Windows
 │   ├── uninstall.cpp            # كود إزالة التثبيت
@@ -58,14 +59,38 @@ A fast, open-source GUI wrapper around **`yt-dlp`** and **`ffmpeg`**, available 
 │   └── build.bat                # سكريبت التجميع لنسخة Windows
 ├── app/
 │   ├── app.ico                  # أيقونة نسخة الأندرويد
-│   ├── build.gradle.kts
-│   └── src/main/
-│       ├── AndroidManifest.xml
-│       └── java/com/ytdlppro/app/
-│           └── MainActivity.kt
+│   ├── build.gradle.kts         # التوقيع وتقسيم المعماريات وR8
+│   ├── proguard-rules.pro       # قواعد R8 للإصدار
+│   └── src/
+│       ├── main/
+│       │   ├── AndroidManifest.xml
+│       │   ├── res/             # الأيقونات (mipmap-*) و xml/file_paths.xml
+│       │   └── java/com/ytdlppro/app/
+│       │       ├── MainActivity.kt     # النشاط + استقبال المشاركة + الثيم
+│       │       ├── MainScreen.kt       # الهيكل والتبويبات والأذونات
+│       │       ├── AddTab.kt           # نموذج الإضافة وفحص الدقّات
+│       │       ├── QueueTab.kt         # تبويبا القائمة والسجل
+│       │       ├── ItemCard.kt         # بطاقة العنصر
+│       │       ├── Dialogs.kt          # الإعدادات والدقّات والقوائم وTerminal
+│       │       ├── FormState.kt        # حالة النموذج
+│       │       ├── DownloadEngine.kt   # المحرك والمجدول
+│       │       ├── DownloadService.kt  # الخدمة الأمامية والإشعار
+│       │       ├── Prober.kt           # فحص الرابط (الدقّات والقوائم)
+│       │       ├── StorageHelper.kt    # النقل إلى مجلد التنزيلات
+│       │       ├── FileActions.kt      # فتح/مشاركة/حذف الملف
+│       │       ├── QueueStore.kt       # حفظ قائمة التنزيل
+│       │       ├── SettingsStore.kt    # حفظ الإعدادات
+│       │       ├── Models.kt
+│       │       ├── Utils.kt
+│       │       ├── Notifier.kt
+│       │       └── YtDlpApp.kt
+│       └── test/java/com/ytdlppro/app/
+│           └── UtilsTest.kt
 ├── build.gradle.kts
 ├── settings.gradle.kts
 ├── gradle.properties
+├── .gitignore
+├── RELEASING.md                 # دليل التوقيع والإصدار لنسخة الأندرويد
 └── README.md (System Tray) ومراقب سرعة الشبكة الحي.
 - خيار التثبيت في النظام أو التشغيل المحمول (Portable) دون تثبيت.
 ```
