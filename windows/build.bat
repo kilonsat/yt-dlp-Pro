@@ -55,7 +55,7 @@ if exist deps\aria2c.exe echo 104 RCDATA "deps/aria2c.exe">> res.rc
 echo [3/3] Building YtDlpPro.exe ...
 windres res.rc -O coff -o res.o >> %LOG% 2>&1
 if errorlevel 1 goto fail
-g++ -std=c++17 -O2 -municode -mwindows -static -o YtDlpPro.exe app.cpp res.o -lgdi32 -luser32 -lshell32 -lole32 -loleaut32 -luuid -ladvapi32 -liphlpapi >> %LOG% 2>&1
+g++ -std=c++17 -O2 -municode -mwindows -static -o YtDlpPro.exe app.cpp res.o -lgdi32 -luser32 -lshell32 -lole32 -loleaut32 -luuid -ladvapi32 -liphlpapi -lbcrypt >> %LOG% 2>&1
 if errorlevel 1 goto fail
 echo.
 echo [OK] YtDlpPro.exe is ready (everything is inside this single file).
@@ -75,19 +75,13 @@ exit /b 1
 :getdeps
 if not exist deps\yt-dlp.exe (
   echo   - downloading yt-dlp.exe
-  curl -L --fail -o deps\yt-dlp.exe https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe >> %LOG% 2>&1
-  if errorlevel 1 (
-    del deps\yt-dlp.exe >nul 2>&1
-    exit /b 1
-  )
+  call :fetch deps\yt-dlp.exe https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS yt-dlp.exe
+  if errorlevel 1 exit /b 1
 )
 if not exist deps\ffmpeg.exe (
   echo   - downloading ffmpeg ^(about 80 MB^)
-  curl -L --fail -o deps\ffmpeg.zip https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip >> %LOG% 2>&1
-  if errorlevel 1 (
-    del deps\ffmpeg.zip >nul 2>&1
-    exit /b 1
-  )
+  call :fetch deps\ffmpeg.zip https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip.sha256
+  if errorlevel 1 exit /b 1
   if exist deps\tmp rmdir /s /q deps\tmp
   mkdir deps\tmp
   tar -xf deps\ffmpeg.zip -C deps\tmp
@@ -101,7 +95,7 @@ if not exist deps\ffmpeg.exe (
 )
 if not exist deps\aria2c.exe (
   echo   - downloading aria2c ^(optional^)
-  curl -L --fail -o deps\aria2.zip https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip >> %LOG% 2>&1
+  call :fetch deps\aria2.zip https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip 67d015301eef0b612191212d564c5bb0a14b5b9c4796b76454276a4d28d9b288
   if not errorlevel 1 (
     if exist deps\tmp2 rmdir /s /q deps\tmp2
     mkdir deps\tmp2
@@ -112,3 +106,14 @@ if not exist deps\aria2c.exe (
   del deps\aria2.zip >nul 2>&1
 )
 exit /b 0
+
+REM ---------- fetch: file url sum-url-or-hash [name] ----------
+:fetch
+curl -L --fail -o "%~1" "%~2" >> %LOG% 2>&1
+if errorlevel 1 goto fetch_bad
+powershell -NoProfile -ExecutionPolicy Bypass -File verify.ps1 "%~1" "%~3" "%~4" >> %LOG% 2>&1
+if errorlevel 1 goto fetch_bad
+exit /b 0
+:fetch_bad
+del "%~1" >nul 2>&1
+exit /b 1

@@ -83,7 +83,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     RegDeleteKeyW(HKEY_CURRENT_USER, L"Software\\YtDlpPro");
 
     // حذف المجلد بعد خروج هذا البرنامج (لأنه يعمل من داخله)
-    std::wstring cmd = L"cmd.exe /c taskkill /f /im YtDlpPro.exe >nul 2>&1 & ping 127.0.0.1 -n 3 >nul & rmdir /s /q \"" + dir + L"\"";
+    wchar_t sys[MAX_PATH] = L"";
+    GetSystemDirectoryW(sys, MAX_PATH);
+    std::wstring s32 = std::wstring(sys) + L"\\";
+    std::wstring cmd = L"\"" + s32 + L"cmd.exe\" /c " + s32 + L"taskkill.exe /f /im YtDlpPro.exe >nul 2>&1 & " + s32 + L"ping.exe 127.0.0.1 -n 3 >nul & rmdir /s /q \"" + dir + L"\"";
     std::vector<wchar_t> buf(cmd.begin(), cmd.end());
     buf.push_back(L'\0');
     STARTUPINFOW si{};
