@@ -109,8 +109,11 @@ exit /b 0
 
 REM ---------- fetch: file url sum-url-or-hash [name] ----------
 :fetch
-curl -L --fail -o "%~1" "%~2" >> %LOG% 2>&1
+set CURLOPT=-#
+if defined CI set CURLOPT=--silent --show-error
+curl -L --fail %CURLOPT% -o "%~1" "%~2"
 if errorlevel 1 goto fetch_bad
+echo   verifying SHA-256 ...
 powershell -NoProfile -ExecutionPolicy Bypass -File verify.ps1 "%~1" "%~3" "%~4" >> %LOG% 2>&1
 if errorlevel 1 goto fetch_bad
 exit /b 0
