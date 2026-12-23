@@ -1,101 +1,130 @@
 # yt-dlp Pro (Windows & Android)
 
-واجهة رسومية مفتوحة المصدر لتشغيل **`yt-dlp`** و **`ffmpeg`** محليًا، متوفرة بنسختين:
-- **نسخة الحاسوب (Windows):** مبنية بلغة **C++ (Win32 API)** وتُجمّع عبر `build.bat` مع دعم أداة إزالة التثبيت `uninstall.cpp` وأيقونة `app.ico`.
-- **نسخة الهاتف (Android):** مبنية بلغة **Kotlin** وواجهة **Jetpack Compose** مع بناء تلقائي عبر **GitHub Actions**.
+واجهة رسومية مفتوحة المصدر لتشغيل **`yt-dlp`** و **`ffmpeg`** محليًا، بنسختين:
 
-A fast, open-source GUI wrapper around **`yt-dlp`** and **`ffmpeg`**, available for both **Windows (Native C++ / Win32)** and **Android (Kotlin / Jetpack Compose)**.
+- **Windows:** C++ (Win32 API)، ملف تنفيذي واحد بلا مكتبات إضافية.
+- **Android:** Kotlin و Jetpack Compose.
 
----
-
-## ✨ المميزات المشتركة (Features)
-
-- **تنزيل الفيديو والصوت:** اختيار دقة الفيديو (`الأفضل`, `1080p`, `720p`, `480p`) أو استخراج الصوت بصيغ (`MP3`, `M4A`, `FLAC`).
-- **قصّ المقاطع (Clip):** تحميل جزء محدد من الفيديو بتحديد وقت البداية والنهاية (مثال: `00:30` إلى `01:45`).
-- **قوائم التشغيل (Playlists):** دعم تنزيل قائمة تشغيل كاملة أو فيديو منفرد.
-- **البيانات الوصفية والترجمة:** دمج الصورة المصغّرة تلقائيًا، حفظها كملف منفصل، وتضمين الترجمة (`ar` / `en`).
-- **إدارة قائمة الانتظار:** تنزيل عدة ملفات بالتوازي مع إمكانية الإيقاف المؤقت والاستئناف وعرض **السرعة** و**الوقت المتبقي (ETA)**.
-- **إعدادات محفوظة:** تحديد الحد الأقصى لسرعة التنزيل، عدد التنزيلات المتوازية، تفضيل ترميز `H.264`، والتنبيه الصوتي عند الاكتمال.
-- **تحديث مدمج:** تحديث نواة `yt-dlp` بضغطة زر من داخل التطبيق.
+An open-source GUI for **`yt-dlp`** and **`ffmpeg`**, for **Windows (native C++ / Win32)** and **Android (Kotlin / Jetpack Compose)**.
 
 ---
 
-## 💻 أولًا: نسخة الحاسوب — Windows (C++ Win32)
+## ✨ المميزات
 
-### طريقة التجميع
-شغّل ملف **`build.bat`** مباشرة في مجلد نسخة الحاسوب لتجميع البرنامج وأداة الإزالة وتضمين الأيقونة والموارد.
+**في النسختين**
+- **فيديو وصوت:** دقة `الأفضل` أو `1080p` أو `720p` أو `480p`، أو استخراج الصوت بصيغ `MP3` و `M4A` و `FLAC`.
+- **قصّ المقاطع:** تحميل جزء من الفيديو بتحديد وقت البداية والنهاية (مثل `00:30` إلى `01:45`).
+- **قوائم التشغيل:** قائمة كاملة أو فيديو منفرد.
+- **الصورة المصغّرة والترجمة:** تضمين الصورة أو حفظها منفصلة، وتضمين الترجمة (`ar` / `en`).
+- **قائمة انتظار:** تنزيلات متوازية مع إيقاف مؤقت واستئناف، وعرض السرعة والوقت المتبقي.
+- **إعدادات محفوظة:** حد السرعة، عدد التنزيلات المتوازية، تفضيل `H.264`، تنبيه عند الاكتمال.
+- **تحديث `yt-dlp`** من داخل التطبيق.
 
-### مسار الحفظ الافتراضي (Windows)
-- **الفيديوهات:** `%USERPROFILE%\Downloads\YtDlpPro\Videos`
-- **الصوتيات:** `%USERPROFILE%\Downloads\YtDlpPro\Music`
-
----
-
-## 📱 ثانيًا: نسخة الهاتف — Android (Kotlin & Compose)
-
-### طريقة بناء ملف الـ APK عبر GitHub Actions
-1. ارفع التعديلات إلى الفرع `main` أو ادخل إلى تبويب **Actions** في المستودع.
-2. اختر **Build APK** من القائمة الجانبية، ثم اضغط **Run workflow**.
-3. بعد نجاح البناء، افتح التشغيل ونزّل حزمة **`YtDlpPro-APK`** من قسم **Artifacts**.
-4. فك الضغط وثبّت `app-debug.apk` على هاتفك.
-
-### مسار الحفظ الافتراضي (Android)
-- **الفيديوهات:** `Download/YtDlpPro/Videos`
-- **الصوتيات:** `Download/YtDlpPro/Music`
+**في Windows**
+- **قائمة الانتظار تُحفظ** وتعود بعد إغلاق البرنامج؛ ما كان قيد التنزيل يظهر متوقفًا ويُستأنف بزر «بدء».
+- **ملخص عند الانتهاء** (نجح / فشل)، وزر «بدء» يعيد المحاولة للفاشل.
+- **سحب الروابط وإفلاتها** من المتصفح إلى النافذة، أو لصقها من الحافظة.
+- **نقر مزدوج** على عنصر مكتمل لفتح مكان الملف، و**تنبيه** إن كان الرابط نُزّل سابقًا أو موجودًا في القائمة.
+- **تثبيت أو تشغيل محمول**، وأيقونة في شريط المهام (System Tray)، ومراقب لسرعة الشبكة.
+- **دقة عالية لكل شاشة** (Per-Monitor DPI).
+- **أمان الأدوات:** تُنزَّل yt-dlp و ffmpeg و aria2 و Deno ويُتحقق من بصمتها (SHA-256) قبل الاستعمال، ويُثبَّت البرنامج في `%LOCALAPPDATA%\YtDlpApp`.
+- **إشعار بالإصدارات الجديدة** عند تفعيل التحديث التلقائي (إشعار فقط، لا يُنزَّل شيء تلقائيًا).
 
 ---
 
-## 📁 هيكل المستودع (Repository Structure)
+## 💻 Windows
+
+### التنزيل
+من صفحة [Releases](../../releases) نزّل:
+- `YtDlpPro-windows.exe`: النسخة الكاملة (الأدوات مضمّنة).
+- `YtDlpPro-windows-lite.exe`: النسخة الخفيفة.
+- `SHA256SUMS-windows.txt`: بصمات الملفات للتحقق منها.
+
+### البناء من المصدر
+المطلوب **MinGW-w64 (`g++`)** في `PATH`. من مجلد `windows`:
+
+```bat
+build.bat          :: نسخة كاملة (تنزّل الأدوات وتتحقق منها)
+build.bat lite     :: نسخة خفيفة
+```
+
+أو يدويًا:
+
+```bash
+g++ -std=c++17 -O2 -municode -mwindows -static -o YtDlpPro.exe app.cpp \
+    -lgdi32 -luser32 -lshell32 -lole32 -loleaut32 -luuid -ladvapi32 -liphlpapi -lbcrypt
+```
+
+### الاختبارات
+المنطق المستقل عن Windows في `src/core.h`:
+
+```bash
+g++ -std=c++17 -Wall -o tests tests/test_core.cpp && ./tests
+```
+
+### مسار الحفظ الافتراضي
+- الفيديو: `%USERPROFILE%\Downloads\YtDlpPro\Videos`
+- الصوت: `%USERPROFILE%\Downloads\YtDlpPro\Music`
+
+### بيانات البرنامج
+تُحفظ في `%LOCALAPPDATA%\YtDlpApp`: الإعدادات `settings.ini`، والقائمة `queue.tsv`، والروابط المنزّلة `history.txt`، والأدوات في `bin`.
+
+---
+
+## 📱 Android
+
+### البناء عبر GitHub Actions
+1. ادخل إلى تبويب **Actions** في المستودع.
+2. اختر **Build APK** ثم **Run workflow**.
+3. بعد نجاح البناء نزّل **`YtDlpPro-APK`** من **Artifacts**، وثبّت `app-debug.apk`.
+
+النسخ الموقّعة للنشر في [RELEASING.md](RELEASING.md).
+
+### مسار الحفظ الافتراضي
+- الفيديو: `Download/YtDlpPro/Videos`
+- الصوت: `Download/YtDlpPro/Music`
+
+---
+
+## 🚀 الإصدارات
+
+دفع وسم يبدأ بـ `v` (مثل `v2.4`) يشغّل `release.yml`: يبني حزم Android الموقّعة، ثم يضيف ملفات Windows إلى الإصدار نفسه. رقم الإصدار في Windows يؤخذ من الوسم. التفاصيل في [RELEASING.md](RELEASING.md).
+
+---
+
+## 📁 هيكل المستودع
 
 ```text
-├── .github/
-│   └── workflows/
-│       ├── build-apk.yml        # بناء تجريبي (Debug) + اختبارات + lint عبر GitHub Actions
-│       └── release.yml          # بناء موقّع (APK لكل معمارية) ونشر الإصدار عند وسم v*
-├── windows/                     # أو مجلد نسخة الحاسوب الخاص بك
-│   ├── app.cpp                  # الكود الرئيسي لنسخة Windows
-│   ├── uninstall.cpp            # كود إزالة التثبيت
-│   ├── app.ico                  # أيقونة التطبيق
-│   └── build.bat                # سكريبت التجميع لنسخة Windows
-├── app/
-│   ├── app.ico                  # أيقونة نسخة الأندرويد
-│   ├── build.gradle.kts         # التوقيع وتقسيم المعماريات وR8
-│   ├── proguard-rules.pro       # قواعد R8 للإصدار
-│   └── src/
-│       ├── main/
-│       │   ├── AndroidManifest.xml
-│       │   ├── res/             # الأيقونات (mipmap-*) و xml/file_paths.xml
-│       │   └── java/com/ytdlppro/app/
-│       │       ├── MainActivity.kt     # النشاط + استقبال المشاركة + الثيم
-│       │       ├── MainScreen.kt       # الهيكل والتبويبات والأذونات
-│       │       ├── AddTab.kt           # نموذج الإضافة وفحص الدقّات
-│       │       ├── QueueTab.kt         # تبويبا القائمة والسجل
-│       │       ├── ItemCard.kt         # بطاقة العنصر
-│       │       ├── Dialogs.kt          # الإعدادات والدقّات والقوائم وTerminal
-│       │       ├── FormState.kt        # حالة النموذج
-│       │       ├── DownloadEngine.kt   # المحرك والمجدول
-│       │       ├── DownloadService.kt  # الخدمة الأمامية والإشعار
-│       │       ├── Prober.kt           # فحص الرابط (الدقّات والقوائم)
-│       │       ├── StorageHelper.kt    # النقل إلى مجلد التنزيلات
-│       │       ├── FileActions.kt      # فتح/مشاركة/حذف الملف
-│       │       ├── QueueStore.kt       # حفظ قائمة التنزيل
-│       │       ├── SettingsStore.kt    # حفظ الإعدادات
-│       │       ├── Models.kt
-│       │       ├── Utils.kt
-│       │       ├── Notifier.kt
-│       │       └── YtDlpApp.kt
-│       └── test/java/com/ytdlppro/app/
-│           └── UtilsTest.kt
-├── build.gradle.kts
-├── settings.gradle.kts
-├── gradle.properties
-├── .gitignore
-├── RELEASING.md                 # دليل التوقيع والإصدار لنسخة الأندرويد
-└── README.md (System Tray) ومراقب سرعة الشبكة الحي.
-- خيار التثبيت في النظام أو التشغيل المحمول (Portable) دون تثبيت.
-```
-### طريقة الترجمة والبناء (Compilation)
-باستخدام **MinGW-w64 (`g++`)**:
-```bash
-g++ -std=c++17 -O2 -municode -mwindows -static -o YtDlpPro.exe app.cpp -lgdi32 -luser32 -lshell32 -lole32 -luuid -ladvapi32 -liphlpapi
+├── .github/workflows/
+│   ├── build-apk.yml        # بناء تجريبي لـ Android (يدوي)
+│   ├── build-windows.yml    # اختبارات وبناء Windows
+│   └── release.yml          # نشر الإصدارات (Android + Windows)
+├── windows/
+│   ├── app.cpp              # نقطة التجميع: تضم ملفات src بالترتيب
+│   ├── src/
+│   │   ├── core.h           # منطق مستقل عن Windows (يغطيه tests/)
+│   │   ├── version.h        # رقم الإصدار
+│   │   ├── common.inc       # الألوان والبنى والمتغيرات العامة
+│   │   ├── settings.inc     # المسارات والإعدادات
+│   │   ├── process.inc      # تشغيل العمليات الخارجية وخيط التنزيل
+│   │   ├── tools.inc        # تنزيل الأدوات وتحديثها
+│   │   ├── draw.inc         # الرسم
+│   │   ├── setup.inc        # التثبيت والإزالة
+│   │   ├── queue.inc        # قائمة الانتظار والحفظ والسحب والإفلات
+│   │   └── window.inc       # النافذة الرئيسية ونقطة الدخول
+│   ├── tests/test_core.cpp
+│   ├── uninstall.cpp        # أداة الإزالة
+│   ├── verify.ps1           # التحقق من البصمات أثناء البناء
+│   ├── build.bat
+│   └── app.ico
+├── app/                     # Android (Kotlin / Compose)
+│   └── src/main/java/com/ytdlppro/app/
+│       ├── MainActivity.kt, MainScreen.kt, AddTab.kt, QueueTab.kt
+│       ├── ItemCard.kt, Dialogs.kt
+│       ├── DownloadEngine.kt, DownloadService.kt, Prober.kt
+│       ├── QueueStore.kt, SettingsStore.kt, StorageHelper.kt
+│       └── Models.kt, Utils.kt, ...
+├── build.gradle.kts / settings.gradle.kts / gradle.properties
+├── RELEASING.md
+└── README.md
 ```
